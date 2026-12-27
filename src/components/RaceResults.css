@@ -1,118 +1,12 @@
-.race-results {
-  border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
-  background: var(--color-card);
-  padding: 1rem;
-}
-
-.race-results-header,
-.race-results-controls,
-.race-results-controls label,
-.race-results-pagination,
-.race-results-pagination > div {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.race-results-header,
-.race-results-pagination {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.race-results-header h2 {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.race-results-controls {
-  flex-wrap: wrap;
-  row-gap: 0.5rem;
-}
-
-.race-results-controls label,
-.race-results-pagination {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
-
-.race-results-controls select,
-.race-results-pagination button {
-  min-height: 32px;
-  border: 1px solid var(--color-border);
-  border-radius: 0.375rem;
-  background: var(--color-bg);
-  color: var(--color-text);
-  padding: 0.25rem 0.5rem;
-}
-
-.race-results-pagination button:disabled {
-  opacity: 0.45;
-}
-
-.race-results-scroll {
-  overflow-x: auto;
-  margin-block: 0.75rem;
-}
-
-.race-results table {
-  width: 100%;
-  min-width: 680px;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.8125rem;
-}
-
-.race-results thead {
-  color: var(--color-muted);
-  white-space: nowrap;
-}
-
-.race-results table :is(td, th) {
-  border-bottom: 1px solid var(--color-border);
-  padding: 0.4rem 0.5rem;
-}
-
-.race-results tbody th {
-  width: 28%;
-  font-weight: 500;
-}
-
-.race-results tbody tr[data-linked='true'] {
-  cursor: pointer;
-}
-
-.race-results tbody tr:is(:hover, :focus-within) {
-  background: var(--color-bg);
-}
-
-.race-results tbody tr[data-selected='true'] {
-  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-card));
-}
-
-.race-results-number,
-.race-results-nowrap {
-  white-space: nowrap;
-}
-
-.race-results-number {
-  font-variant-numeric: tabular-nums;
+@container (max-width: 760px) {
+  .race-results .table-scroll-hint {
+    display: block;
+  }
 }
 
 .race-results-field {
   text-align: left;
   text-underline-offset: 3px;
-}
-
-.race-results-field-name {
-  color: var(--color-accent);
-}
-
-.race-results-field-net,
-.race-results-field-rank {
-  text-decoration: underline dotted var(--color-muted);
 }
 
 .race-results-field:hover,

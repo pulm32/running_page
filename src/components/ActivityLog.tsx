@@ -2,6 +2,12 @@ import { useState, useMemo } from 'react';
 import type { Activity, SportFilter } from '../types';
 import { formatDuration, formatPace } from '../hooks/useActivities';
 import { useLocale } from '../hooks/useLocale';
+import {
+  FilterButton,
+  LogHeader,
+  LogPagination,
+  YearFilter,
+} from './LogControls';
 
 interface ActivityLogProps {
   activities: Activity[];
@@ -83,48 +89,22 @@ export function ActivityLog({
       role="region"
       className="activity-log-card rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4 sm:p-6"
     >
-      {/* Header */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">{t('activityLog')}</h2>
-        <span className="text-sm text-[var(--color-muted)]">
-          {t('showing')} {sorted.length ? page * PAGE_SIZE + 1 : 0}-
-          {Math.min((page + 1) * PAGE_SIZE, sorted.length)} {t('of')}{' '}
-          {sorted.length}
-        </span>
-      </div>
-
-      {/* Year tabs */}
-      <div
-        role="group"
-        aria-label={locale === 'zh' ? '活动年份' : 'Activity year'}
-        className="mb-3 flex flex-wrap items-center gap-2"
-      >
-        <button
-          aria-pressed={year === null}
-          onClick={() => {
-            onSelectActivity?.(null);
-            setYear(null);
-            setPage(0);
-          }}
-          className={`rounded-full px-3 py-1 text-xs font-medium ${year === null ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
-        >
-          {t('all')}
-        </button>
-        {years.map((y) => (
-          <button
-            key={y}
-            aria-pressed={year === y}
-            onClick={() => {
-              onSelectActivity?.(null);
-              setYear(y);
-              setPage(0);
-            }}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${year === y ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
-          >
-            {y}
-          </button>
-        ))}
-      </div>
+      <LogHeader
+        title={t('activityLog')}
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={sorted.length}
+      />
+      <YearFilter
+        label={locale === 'zh' ? '活动年份' : 'Activity year'}
+        years={years}
+        year={year}
+        onChange={(value) => {
+          onSelectActivity?.(null);
+          setYear(value);
+          setPage(0);
+        }}
+      />
 
       {/* Distance filter */}
       <div
@@ -140,18 +120,17 @@ export function ActivityLog({
             ['40', '40km+'],
           ] as [DistanceFilter, string][]
         ).map(([val, label]) => (
-          <button
+          <FilterButton
             key={val}
-            aria-pressed={distFilter === val}
+            active={distFilter === val}
             onClick={() => {
               onSelectActivity?.(null);
               setDistFilter(val);
               setPage(0);
             }}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${distFilter === val ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
           >
             {label}
-          </button>
+          </FilterButton>
         ))}
       </div>
 
@@ -241,31 +220,15 @@ export function ActivityLog({
         </table>
       </div>
 
-      {/* Pagination */}
-      <div className="mt-4 flex items-center justify-between border-t border-[var(--color-border)] pt-4">
-        <button
-          aria-label={
-            locale === 'zh' ? '上一页活动' : 'Previous activities page'
-          }
-          onClick={() => setPage((p) => Math.max(0, p - 1))}
-          disabled={page === 0}
-          className="text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)] disabled:opacity-30"
-        >
-          ←
-        </button>
-        <span className="text-sm text-[var(--color-muted)]">
-          {t('page')} {totalPages ? page + 1 : 0} {t('pageOf')} {totalPages}{' '}
-          {t('pages')}
-        </span>
-        <button
-          aria-label={locale === 'zh' ? '下一页活动' : 'Next activities page'}
-          onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-          disabled={page >= totalPages - 1}
-          className="text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)] disabled:opacity-30"
-        >
-          →
-        </button>
-      </div>
+      <LogPagination
+        page={page}
+        totalPages={totalPages}
+        setPage={setPage}
+        previousLabel={
+          locale === 'zh' ? '上一页活动' : 'Previous activities page'
+        }
+        nextLabel={locale === 'zh' ? '下一页活动' : 'Next activities page'}
+      />
     </div>
   );
 }
