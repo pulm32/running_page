@@ -21,6 +21,7 @@ import { Header } from '@/components/Header';
 import { StatsCards } from '@/components/StatsCards';
 import { ContributionHeatmap } from '@/components/ContributionHeatmap';
 import { ActivityLog } from '@/components/ActivityLog';
+import { RaceResults } from '@/components/RaceResults';
 import { RouteMap } from '@/components/RouteMap';
 import { CalendarWidget } from '@/components/CalendarWidget';
 import { ProfileCard } from '@/components/ProfileCard';
@@ -182,6 +183,11 @@ function Dashboard() {
                   activities={activities}
                   year={heatmapYear}
                   filter={filter}
+                  onSelectActivity={selectActivity}
+                />
+                <RaceResults
+                  activities={activities}
+                  selectedActivity={selectedActivity}
                   onSelectActivity={selectActivity}
                 />
                 <ActivityLog
