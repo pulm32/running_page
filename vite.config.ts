@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -18,6 +19,18 @@ const colorClassMapping: { [key: string]: string } = {
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
+    {
+      name: 'export-race-results',
+      buildStart() {
+        const python =
+          process.env.PYTHON ||
+          (process.platform === 'win32' ? 'python' : 'python3');
+        execFileSync(python, ['run_page/race_results.py', 'export'], {
+          cwd: __dirname,
+          stdio: 'inherit',
+        });
+      },
+    },
     react(),
     tailwindcss(),
     yaml(),

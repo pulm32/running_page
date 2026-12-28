@@ -3,6 +3,7 @@ import random
 import string
 
 from geopy.geocoders import Nominatim, options
+from race_results import RACE_SCHEMA
 from sqlalchemy import (
     Column,
     Float,
@@ -10,6 +11,7 @@ from sqlalchemy import (
     Interval,
     String,
     create_engine,
+    event,
     inspect,
     text,
 )
@@ -192,7 +194,15 @@ def init_db(db_path):
     engine = create_engine(
         f"sqlite:///{db_path}", connect_args={"check_same_thread": False}
     )
+
+    @event.listens_for(engine, "connect")
+    def enable_foreign_keys(connection, _):
+        connection.execute("PRAGMA foreign_keys = ON")
+
     Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        for statement in RACE_SCHEMA:
+            connection.exec_driver_sql(statement)
 
     # check missing columns
     add_missing_columns(engine, Activity)

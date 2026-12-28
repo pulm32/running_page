@@ -118,13 +118,6 @@ function LevelIcon({ level, icon }: { level: string; icon: string }) {
   );
 }
 
-function activityKey(name: string) {
-  return name
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, '');
-}
-
 function RaceMedia({
   race,
   field,
@@ -246,33 +239,10 @@ export function RaceResults({
   };
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
-  const matching = useMemo(() => {
-    const byName = new Map<string, Activity[]>();
-    for (const activity of activities) {
-      if (activity.type !== 'Run') continue;
-      const key = activityKey(activity.name);
-      const sameName = byName.get(key) ?? [];
-      sameName.push(activity);
-      byName.set(key, sameName);
-    }
-    return new Map(
-      results.map((race) => {
-        const key = activityKey(race.date.slice(0, 4) + race.name);
-        const candidates = byName.get(key) ?? [];
-        const sameDay = candidates.filter((a) =>
-          a.start_date_local.startsWith(race.date)
-        );
-        const selected = sameDay.length
-          ? sameDay.reduce((longest, a) =>
-              a.distance > longest.distance ? a : longest
-            )
-          : candidates.length === 1
-            ? candidates[0]
-            : undefined;
-        return [race, selected];
-      })
-    );
-  }, [activities]);
+  const activitiesById = useMemo(
+    () => new Map(activities.map((activity) => [activity.run_id, activity])),
+    [activities]
+  );
   const filtered = useMemo(
     () =>
       results
@@ -362,7 +332,7 @@ export function RaceResults({
     value: string,
     activity?: Activity
   ) {
-    const id = `race-${race.date}-${field}${field === 'level' ? '-' + value : ''}`;
+    const id = `race-${race.run_id}-${field}${field === 'level' ? '-' + value : ''}`;
     const icon =
       field === 'level' ? getLevelIcon(value, raceYear(race)) : undefined;
     if (field === 'level' && !icon) return <span key={id}>{value}</span>;
@@ -596,13 +566,13 @@ export function RaceResults({
               </thead>
               <tbody>
                 {visible.map((race) => {
-                  const activity = matching.get(race);
+                  const activity = activitiesById.get(race.run_id);
                   const selected =
                     activity !== undefined &&
                     selectedActivity?.run_id === activity.run_id;
                   return (
                     <tr
-                      key={race.date + race.name}
+                      key={race.run_id}
                       data-linked={!!activity}
                       data-selected={selected}
                       aria-selected={selected}
@@ -747,19 +717,20 @@ export function RaceResults({
               </button>
             </div>
             <ResultDetails race={viewer.race} field={viewer.field} zh={zh} />
-            {viewer.field === 'name' && matching.get(viewer.race) && (
-              <button
-                type="button"
-                className="mt-4 w-full rounded-full bg-[var(--color-accent)] px-4 py-2 font-medium text-[var(--color-on-accent)]"
-                onClick={() => {
-                  const activity = matching.get(viewer.race);
-                  dialogRef.current?.close();
-                  if (activity) onSelectActivity(activity);
-                }}
-              >
-                {zh ? '查看路线' : 'View route'}
-              </button>
-            )}
+            {viewer.field === 'name' &&
+              activitiesById.has(viewer.race.run_id) && (
+                <button
+                  type="button"
+                  className="mt-4 w-full rounded-full bg-[var(--color-accent)] px-4 py-2 font-medium text-[var(--color-on-accent)]"
+                  onClick={() => {
+                    const activity = activitiesById.get(viewer.race.run_id);
+                    dialogRef.current?.close();
+                    if (activity) onSelectActivity(activity);
+                  }}
+                >
+                  {zh ? '查看路线' : 'View route'}
+                </button>
+              )}
           </div>
         )}
       </dialog>
