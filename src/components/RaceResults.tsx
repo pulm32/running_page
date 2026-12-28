@@ -13,7 +13,23 @@ import './RaceResults.css';
 
 type Race = (typeof results)[number];
 type Sort = 'latest' | 'earliest' | 'fastest' | 'slowest';
-type Field = 'name' | 'net' | 'rank' | 'level';
+
+const mediaFields = ['certificate', 'medal', 'photo'] as const;
+type MediaField = (typeof mediaFields)[number];
+type Field = 'name' | 'net' | 'level' | MediaField;
+
+const mediaIcons = {
+  certificate:
+    'M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10L13 3Zm0 0v7h7M8 13h8m-8 4h5',
+  medal:
+    'M8.5 10.3 3.5 3H9l3 4.5L15 3h5.5l-5 7.3M12 7.5l-1.3 2M18 15.5a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM12 13.4v4.2m-1.4-3.2 1.4-1',
+  photo:
+    'M8.5 3c0 5 7 5 7 0l3.2 1c-.7 3.7-.2 6 2.3 7.5L19 21H5l-2-9.5C5.5 10 6 7.7 5.3 4l3.2-1ZM8.5 12h7v5h-7z',
+};
+
+function isMediaField(field: Field): field is MediaField {
+  return field in mediaIcons;
+}
 
 interface RaceResultsProps {
   activities: Activity[];
@@ -75,15 +91,37 @@ function activityKey(name: string) {
     .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-function RaceImage({ file, label }: { file: string; label: string }) {
+function RaceMedia({
+  race,
+  field,
+  zh,
+}: {
+  race: Race;
+  field: MediaField;
+  zh: boolean;
+}) {
+  const label = {
+    certificate: zh ? '证书' : 'Certificate',
+    medal: zh ? '奖牌' : 'Medal',
+    photo: zh ? '定妆照' : 'Race photo',
+  }[field];
+  const shoes =
+    field === 'photo' && race.details.find(([key]) => key === '跑鞋')?.[1];
   return (
     <figure className="race-results-photo">
       <img
-        src={`${import.meta.env.BASE_URL}race-results/${file}`}
+        src={`${import.meta.env.BASE_URL}race-results/${race.images[field]}`}
         alt={label}
         decoding="async"
       />
-      <figcaption>{label}</figcaption>
+      <figcaption>
+        {label}
+        {shoes && (
+          <div className="race-results-shoes">
+            <span>{zh ? '跑鞋' : 'Shoes'}</span> {shoes}
+          </div>
+        )}
+      </figcaption>
     </figure>
   );
 }
@@ -97,18 +135,13 @@ function ResultDetails({
   race: Race;
   zh: boolean;
 }) {
-  if (field === 'rank') {
-    return (
-      <div className="race-results-awards">
-        <RaceImage
-          file={race.images.certificate}
-          label={zh ? '证书' : 'Certificate'}
-        />
-        <RaceImage file={race.images.medal} label={zh ? '奖牌' : 'Medal'} />
-      </div>
-    );
+  if (isMediaField(field)) {
+    return <RaceMedia race={race} field={field} zh={zh} />;
   }
-  const fields = field === 'net' ? race.splits : race.details;
+  const fields =
+    field === 'net'
+      ? race.splits
+      : race.details.filter(([key]) => key !== '跑鞋');
   return (
     <>
       <p className="race-results-popup-heading">
@@ -125,12 +158,6 @@ function ResultDetails({
         </dl>
       ) : (
         <p>{zh ? '暂无分段数据' : 'No splits available'}</p>
-      )}
-      {field === 'name' && (
-        <RaceImage
-          file={race.images.photo}
-          label={zh ? '定妆照' : 'Race photo'}
-        />
       )}
     </>
   );
@@ -157,6 +184,16 @@ export function RaceResults({
   const [sort, setSort] = useState<Sort>('latest');
   const [page, setPage] = useState(0);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [viewer, setViewer] = useState<{
+    race: Race;
+    field: MediaField;
+  } | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const mediaLabels = {
+    certificate: zh ? '证书' : 'Certificate',
+    medal: zh ? '奖牌' : 'Medal',
+    photo: zh ? '定妆照及跑鞋' : 'Race photo and shoes',
+  };
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const matching = useMemo(() => {
@@ -228,6 +265,10 @@ export function RaceResults({
   }
 
   useEffect(() => {
+    if (viewer) dialogRef.current?.showModal();
+  }, [viewer]);
+
+  useEffect(() => {
     if (!detail) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setDetail(null);
@@ -274,6 +315,7 @@ export function RaceResults({
       field === 'level' ? getLevelIcon(value, raceYear(race)) : undefined;
     if (field === 'level' && !icon) return <span key={id}>{value}</span>;
     const show = (anchor: HTMLButtonElement) => {
+      if (dialogRef.current?.open) return;
       cancelDismiss();
       setDetail({ id, anchor, field, race, value, icon });
     };
@@ -282,6 +324,8 @@ export function RaceResults({
         key={id}
         type="button"
         className={`race-results-field race-results-field-${field}`}
+        aria-label={isMediaField(field) ? value : undefined}
+        aria-haspopup={isMediaField(field) ? 'dialog' : undefined}
         aria-expanded={detail?.id === id}
         aria-controls={detail?.id === id ? id : undefined}
         onMouseEnter={(e) => show(e.currentTarget)}
@@ -290,22 +334,51 @@ export function RaceResults({
         onBlur={closeSoon}
         onClick={(e) => {
           e.stopPropagation();
-          if (field === 'name' && activity) onSelectActivity(activity);
+          if (isMediaField(field)) {
+            cancelDismiss();
+            setDetail(null);
+            setViewer({ race, field });
+          } else if (field === 'name' && activity) onSelectActivity(activity);
           else show(e.currentTarget);
         }}
       >
-        {icon ? <LevelIcon level={value} icon={icon} /> : value}
+        {isMediaField(field) ? (
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d={mediaIcons[field]} />
+          </svg>
+        ) : icon ? (
+          <LevelIcon level={value} icon={icon} />
+        ) : (
+          value
+        )}
       </button>
     );
   }
 
-  const anchor = detail?.anchor.getBoundingClientRect();
+  const mediaPreview = detail && isMediaField(detail.field);
+  const anchor = (
+    mediaPreview ? detail.anchor.parentElement : detail?.anchor
+  )?.getBoundingClientRect();
+  const previewWidth =
+    detail?.field === 'level' ? 96 : detail?.field === 'net' ? 220 : 440;
   const panelWidth = Math.min(
-    detail?.field === 'level' ? 96 : detail?.field === 'net' ? 220 : 440,
+    mediaPreview ? 300 : previewWidth,
     window.innerWidth - 24
   );
   const offset =
-    detail?.field === 'level' && anchor ? (anchor.width - panelWidth) / 2 : 0;
+    (mediaPreview || detail?.field === 'level') && anchor
+      ? (anchor.width - panelWidth) * (mediaPreview ? 1 : 0.5)
+      : 0;
   const above = anchor
     ? anchor.top > window.innerHeight - anchor.bottom
     : false;
@@ -437,6 +510,12 @@ export function RaceResults({
                       {label}
                     </th>
                   ))}
+                  <th
+                    scope="col"
+                    className="w-px pb-3 text-center font-medium whitespace-nowrap"
+                  >
+                    {zh ? '完赛纪念' : 'Race gallery'}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -465,7 +544,7 @@ export function RaceResults({
                       </td>
                       <th
                         scope="row"
-                        className="w-[42%] py-1.5 text-left font-normal"
+                        className="w-[35%] py-1.5 text-left font-normal"
                       >
                         <div className="flex items-center whitespace-nowrap">
                           {fieldButton(race, 'name', race.name, activity)}
@@ -492,8 +571,15 @@ export function RaceResults({
                       <td className="py-3 whitespace-nowrap text-[var(--color-muted)]">
                         {race.gun || '—'}
                       </td>
-                      <td className="py-1.5 whitespace-nowrap text-[var(--color-muted)]">
-                        {fieldButton(race, 'rank', race.rank || '—')}
+                      <td className="py-3 whitespace-nowrap text-[var(--color-muted)]">
+                        {race.rank || '—'}
+                      </td>
+                      <td className="py-1.5">
+                        <div className="race-media-actions">
+                          {mediaFields.map((field) =>
+                            fieldButton(race, field, mediaLabels[field])
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -517,7 +603,9 @@ export function RaceResults({
             ref={popupRef}
             id={detail.id}
             className="race-results-popup"
-            role={detail.field === 'level' ? 'tooltip' : undefined}
+            role={
+              mediaPreview || detail.field === 'level' ? 'tooltip' : undefined
+            }
             style={{
               width: panelWidth,
               left: Math.max(
@@ -546,6 +634,37 @@ export function RaceResults({
           </div>,
           document.body
         )}
+      <dialog
+        ref={dialogRef}
+        className="race-media-viewer"
+        aria-labelledby="race-media-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        onClose={() => {
+          setViewer(null);
+          setDetail(null);
+        }}
+      >
+        {viewer && (
+          <div className="race-media-content">
+            <div className="mb-3 flex items-center justify-between gap-4">
+              <h3 id="race-media-title" className="text-sm font-medium">
+                {raceYear(viewer.race)} {viewer.race.name}
+              </h3>
+              <button
+                type="button"
+                aria-label={zh ? '关闭' : 'Close'}
+                onClick={() => dialogRef.current?.close()}
+                className="rounded-full text-xl text-[var(--color-muted)] hover:bg-[var(--color-border)]"
+              >
+                ×
+              </button>
+            </div>
+            <RaceMedia race={viewer.race} field={viewer.field} zh={zh} />
+          </div>
+        )}
+      </dialog>
     </section>
   );
 }
