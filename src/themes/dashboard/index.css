@@ -106,7 +106,11 @@ body {
     display: block;
   }
 }
-.dashboard button:not(.heatmap-day):not(.calendar-day):not(.track-thumb) {
+.dashboard
+  button:not(.heatmap-day):not(.calendar-day):not(
+    .track-thumb,
+    .race-results-field-level
+  ) {
   min-width: 32px;
 }
 

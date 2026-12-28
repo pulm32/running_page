@@ -413,7 +413,6 @@ export function RaceResults({
                     ? [
                         '日期',
                         '赛事名称',
-                        '级别',
                         '项目',
                         '参赛号',
                         '净计时',
@@ -423,7 +422,6 @@ export function RaceResults({
                     : [
                         'Date',
                         'Race',
-                        'Grade',
                         'Event',
                         'Bib',
                         'Net time',
@@ -467,21 +465,21 @@ export function RaceResults({
                       </td>
                       <th
                         scope="row"
-                        className="w-[27%] py-1.5 text-left font-normal"
+                        className="w-[42%] py-1.5 text-left font-normal"
                       >
-                        {fieldButton(race, 'name', race.name, activity)}
-                      </th>
-                      <td className="py-1.5 text-[var(--color-muted)]">
-                        <div className="flex items-center gap-0.5">
-                          {race.level
-                            ? race.level
+                        <div className="flex items-center whitespace-nowrap">
+                          {fieldButton(race, 'name', race.name, activity)}
+                          {race.level && (
+                            <span className="ml-1 flex items-center text-[var(--color-muted)]">
+                              {race.level
                                 .split(/[,，、]/)
                                 .map((level) =>
                                   fieldButton(race, 'level', level.trim())
-                                )
-                            : '—'}
+                                )}
+                            </span>
+                          )}
                         </div>
-                      </td>
+                      </th>
                       <td className="py-3 whitespace-nowrap text-[var(--color-muted)]">
                         {race.event}
                       </td>

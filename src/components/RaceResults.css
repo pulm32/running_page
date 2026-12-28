@@ -18,19 +18,26 @@
   display: grid;
   place-items: center;
   flex: none;
-  border-radius: 0.375rem;
+  width: 1.375em;
+  border-radius: 0.25rem;
+}
+
+@media (pointer: coarse) {
+  .race-results-field-level {
+    width: 1.5rem;
+  }
 }
 
 .race-level-icon {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1em;
+  height: 1em;
   object-fit: contain;
 }
 
 .race-level-icon:is([data-icon='wa'], [data-icon='aims']) {
   border-radius: 16%;
   background: #fff;
-  padding: 0.125rem;
+  padding: 1px;
 }
 
 .race-level-preview {
