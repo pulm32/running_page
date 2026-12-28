@@ -14,6 +14,44 @@
   text-decoration: underline;
 }
 
+.race-results-field-level {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 0.375rem;
+}
+
+.race-level-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+}
+
+.race-level-icon:is([data-icon='wa'], [data-icon='aims']) {
+  border-radius: 16%;
+  background: #fff;
+  padding: 0.125rem;
+}
+
+.race-level-preview {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.race-level-preview .race-level-icon {
+  width: 4rem;
+  height: 4rem;
+}
+
+@media (hover: hover) {
+  .race-results-popup[role='tooltip'] {
+    pointer-events: none;
+  }
+}
+
 .race-results-popup {
   position: fixed;
   z-index: 80;

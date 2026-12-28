@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Activity } from '../types';
 import { useLocale } from '../hooks/useLocale';
@@ -13,7 +13,7 @@ import './RaceResults.css';
 
 type Race = (typeof results)[number];
 type Sort = 'latest' | 'earliest' | 'fastest' | 'slowest';
-type Field = 'name' | 'net' | 'rank';
+type Field = 'name' | 'net' | 'rank' | 'level';
 
 interface RaceResultsProps {
   activities: Activity[];
@@ -28,6 +28,45 @@ const eventOrder = ['10公里', '半程', '全程'];
 const events = [...new Set(results.map((race) => race.event))].sort(
   (a, b) => eventOrder.indexOf(a) - eventOrder.indexOf(b)
 );
+
+const levelIcons = new Map([
+  ['A', 'caa'],
+  ['A1', 'caa'],
+  ['A2', 'caa'],
+  ['B', 'china-marathon'],
+  ['金牌', 'caa-gold'],
+  ['银牌', 'caa-silver'],
+  ['铜牌', 'caa-bronze'],
+  ['AIMS', 'aims'],
+  ['WA', 'wa'],
+]);
+const iaafLabels = new Map([
+  ['金标', 'iaaf-gold'],
+  ['银标', 'iaaf-silver'],
+  ['铜标', 'iaaf-bronze'],
+]);
+const waLabels = new Map([
+  ['精英标', 'wa-elite'],
+  ['标牌', 'wa-label'],
+  ['金标', 'wa-gold'],
+  ['白金标', 'wa-platinum'],
+]);
+
+function getLevelIcon(level: string, year: number) {
+  const labels = year < 2020 ? iaafLabels : waLabels;
+  return levelIcons.get(level) ?? labels.get(level);
+}
+
+function LevelIcon({ level, icon }: { level: string; icon: string }) {
+  return (
+    <img
+      className="race-level-icon"
+      data-icon={icon}
+      src={`${import.meta.env.BASE_URL}race-results/levels/${icon}.webp`}
+      alt={level}
+    />
+  );
+}
 
 function activityKey(name: string) {
   return name
@@ -102,6 +141,8 @@ interface Detail {
   anchor: HTMLButtonElement;
   field: Field;
   race: Race;
+  value: string;
+  icon?: string;
 }
 
 export function RaceResults({
@@ -225,16 +266,20 @@ export function RaceResults({
   function fieldButton(
     race: Race,
     field: Field,
-    value: ReactNode,
+    value: string,
     activity?: Activity
   ) {
-    const id = `race-${race.date}-${field}`;
+    const id = `race-${race.date}-${field}${field === 'level' ? '-' + value : ''}`;
+    const icon =
+      field === 'level' ? getLevelIcon(value, raceYear(race)) : undefined;
+    if (field === 'level' && !icon) return <span key={id}>{value}</span>;
     const show = (anchor: HTMLButtonElement) => {
       cancelDismiss();
-      setDetail({ id, anchor, field, race });
+      setDetail({ id, anchor, field, race, value, icon });
     };
     return (
       <button
+        key={id}
         type="button"
         className={`race-results-field race-results-field-${field}`}
         aria-expanded={detail?.id === id}
@@ -249,16 +294,18 @@ export function RaceResults({
           else show(e.currentTarget);
         }}
       >
-        {value}
+        {icon ? <LevelIcon level={value} icon={icon} /> : value}
       </button>
     );
   }
 
   const anchor = detail?.anchor.getBoundingClientRect();
   const panelWidth = Math.min(
-    detail?.field === 'net' ? 220 : 440,
+    detail?.field === 'level' ? 96 : detail?.field === 'net' ? 220 : 440,
     window.innerWidth - 24
   );
+  const offset =
+    detail?.field === 'level' && anchor ? (anchor.width - panelWidth) / 2 : 0;
   const above = anchor
     ? anchor.top > window.innerHeight - anchor.bottom
     : false;
@@ -424,8 +471,16 @@ export function RaceResults({
                       >
                         {fieldButton(race, 'name', race.name, activity)}
                       </th>
-                      <td className="py-3 text-[var(--color-muted)]">
-                        {race.level || '—'}
+                      <td className="py-1.5 text-[var(--color-muted)]">
+                        <div className="flex items-center gap-0.5">
+                          {race.level
+                            ? race.level
+                                .split(/[,，、]/)
+                                .map((level) =>
+                                  fieldButton(race, 'level', level.trim())
+                                )
+                            : '—'}
+                        </div>
                       </td>
                       <td className="py-3 whitespace-nowrap text-[var(--color-muted)]">
                         {race.event}
@@ -464,11 +519,15 @@ export function RaceResults({
             ref={popupRef}
             id={detail.id}
             className="race-results-popup"
+            role={detail.field === 'level' ? 'tooltip' : undefined}
             style={{
               width: panelWidth,
               left: Math.max(
                 12,
-                Math.min(anchor.left, window.innerWidth - panelWidth - 12)
+                Math.min(
+                  anchor.left + offset,
+                  window.innerWidth - panelWidth - 12
+                )
               ),
               top: above ? undefined : anchor.bottom + 4,
               bottom: above ? window.innerHeight - anchor.top + 4 : undefined,
@@ -478,7 +537,14 @@ export function RaceResults({
             onMouseEnter={cancelDismiss}
             onMouseLeave={closeSoon}
           >
-            <ResultDetails race={detail.race} field={detail.field} zh={zh} />
+            {detail.icon ? (
+              <figure className="race-level-preview">
+                <LevelIcon level={detail.value} icon={detail.icon} />
+                <figcaption>{detail.value}</figcaption>
+              </figure>
+            ) : (
+              <ResultDetails race={detail.race} field={detail.field} zh={zh} />
+            )}
           </div>,
           document.body
         )}
