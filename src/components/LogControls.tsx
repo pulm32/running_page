@@ -1,11 +1,45 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useLocale } from '../hooks/useLocale';
+
+const defaultPageSize = 10;
+const pageSizes = [5, 10, 15, 20, 30, 50, 100];
+
+function validPageSize(size: number) {
+  return Number.isSafeInteger(size) && size > 0;
+}
+
+export function useLogPagination(log: 'activities' | 'races') {
+  const key = `running-page.${log}.pageSize`;
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(key));
+      return validPageSize(saved) ? saved : defaultPageSize;
+    } catch {
+      return defaultPageSize;
+    }
+  });
+
+  function changePageSize(size: number) {
+    if (!validPageSize(size) || size === pageSize) return;
+    setPageSize(size);
+    setPage(0);
+    try {
+      localStorage.setItem(key, String(size));
+    } catch {
+      // The setting still works when browser storage is unavailable.
+    }
+  }
+
+  return { page, setPage, pageSize, changePageSize };
+}
 
 interface LogHeaderProps {
   id?: string;
   title: string;
   page: number;
   pageSize: number;
+  onPageSizeChange: (size: number) => void;
   total: number;
 }
 
@@ -14,18 +48,52 @@ export function LogHeader({
   title,
   page,
   pageSize,
+  onPageSizeChange,
   total,
 }: LogHeaderProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const listId = useId();
+  const zh = locale === 'zh';
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h2 id={id} className="text-lg font-bold">
         {title}
       </h2>
-      <span role="status" className="text-sm text-[var(--color-muted)]">
+      <span
+        role="status"
+        className="ml-auto text-sm whitespace-nowrap text-[var(--color-muted)]"
+      >
         {t('showing')} {total ? page * pageSize + 1 : 0}-
         {Math.min((page + 1) * pageSize, total)} {t('of')} {total}
       </span>
+      <label className="flex items-center gap-1.5 text-xs whitespace-nowrap text-[var(--color-muted)] sm:ml-2">
+        {zh ? '每页' : 'Rows per page'}
+        <input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          list={listId}
+          aria-label={zh ? `${title}每页条数` : `${title} rows per page`}
+          title={zh ? '选择或输入每页条数' : 'Choose or enter rows per page'}
+          defaultValue={pageSize}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => onPageSizeChange(e.currentTarget.valueAsNumber)}
+          onBlur={(e) => {
+            e.currentTarget.value = String(pageSize);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+          className="h-8 w-16 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] pl-2 text-sm font-medium text-[var(--color-text)] tabular-nums focus:outline-2 focus:outline-[var(--color-accent)]"
+        />
+        {zh && '条'}
+        <datalist id={listId}>
+          {pageSizes.map((size) => (
+            <option key={size} value={size} />
+          ))}
+        </datalist>
+      </label>
     </div>
   );
 }

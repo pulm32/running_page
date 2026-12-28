@@ -6,6 +6,7 @@ import {
   FilterButton,
   LogHeader,
   LogPagination,
+  useLogPagination,
   YearFilter,
 } from './LogControls';
 
@@ -18,8 +19,6 @@ interface ActivityLogProps {
   onSelectActivity?: (a: Activity | null) => void;
   filter?: SportFilter;
 }
-
-const PAGE_SIZE = 16;
 
 type DistanceFilter = 'all' | '10' | '20' | '40';
 
@@ -39,7 +38,8 @@ export function ActivityLog({
   onSelectActivity,
 }: ActivityLogProps) {
   const { t, locale } = useLocale();
-  const [page, setPage] = useState(0);
+  const { page, setPage, pageSize, changePageSize } =
+    useLogPagination('activities');
   const [distFilter, setDistFilter] = useState<DistanceFilter>('all');
 
   const sorted = useMemo(() => {
@@ -70,18 +70,18 @@ export function ActivityLog({
     setPreviousSorted(sorted);
     const idx = sorted.findIndex((a) => a.run_id === selectedId);
     if (idx >= 0) {
-      setPage(Math.floor(idx / PAGE_SIZE));
+      setPage(Math.floor(idx / pageSize));
     } else if (selectedId != null && distFilter !== 'all') {
       setDistFilter('all');
     } else {
       setPage(
-        Math.min(page, Math.max(0, Math.ceil(sorted.length / PAGE_SIZE) - 1))
+        Math.min(page, Math.max(0, Math.ceil(sorted.length / pageSize) - 1))
       );
     }
   }
 
-  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
-  const pageData = sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const totalPages = Math.ceil(sorted.length / pageSize);
+  const pageData = sorted.slice(page * pageSize, (page + 1) * pageSize);
 
   return (
     <div
@@ -92,7 +92,8 @@ export function ActivityLog({
       <LogHeader
         title={t('activityLog')}
         page={page}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
+        onPageSizeChange={changePageSize}
         total={sorted.length}
       />
       <YearFilter

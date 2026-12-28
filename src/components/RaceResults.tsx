@@ -6,6 +6,7 @@ import {
   FilterButton,
   LogHeader,
   LogPagination,
+  useLogPagination,
   YearFilter,
 } from './LogControls';
 import results from '../static/race-results.json';
@@ -37,7 +38,6 @@ interface RaceResultsProps {
   onSelectActivity: (activity: Activity) => void;
 }
 
-const PAGE_SIZE = 10;
 const raceYear = (race: Race) => Number(race.date.slice(0, 4));
 const years = [...new Set(results.map(raceYear))].sort((a, b) => b - a);
 const eventOrder = ['10公里', '半程', '全程'];
@@ -232,7 +232,7 @@ export function RaceResults({
     zh ? value : (eventNames.get(value) ?? value);
   const [event, setEvent] = useState('');
   const [sort, setSort] = useState<Sort>('latest');
-  const [page, setPage] = useState(0);
+  const { page, setPage, pageSize, changePageSize } = useLogPagination('races');
   const [detail, setDetail] = useState<Detail | null>(null);
   const [viewer, setViewer] = useState<{
     race: Race;
@@ -294,7 +294,7 @@ export function RaceResults({
         }),
     [year, event, grade, sort]
   );
-  const pageCount = Math.ceil(filtered.length / PAGE_SIZE);
+  const pageCount = Math.ceil(filtered.length / pageSize);
   const byDate = sort === 'latest' || sort === 'earliest';
   const nextDateSort = sort === 'latest' ? 'earliest' : 'latest';
   const nextTimeSort = sort === 'fastest' ? 'slowest' : 'fastest';
@@ -304,7 +304,7 @@ export function RaceResults({
     fastest: zh ? '按净计时从快到慢排序' : 'Sort fastest first',
     slowest: zh ? '按净计时从慢到快排序' : 'Sort slowest first',
   };
-  const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
   function cancelDismiss() {
     if (dismissTimerRef.current !== null) clearTimeout(dismissTimerRef.current);
@@ -450,9 +450,10 @@ export function RaceResults({
     >
       <LogHeader
         id="race-results-heading"
-        title={zh ? '赛事成绩' : 'Race results'}
+        title={zh ? '参赛成绩' : 'Race results'}
         page={page}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
+        onPageSizeChange={changePageSize}
         total={filtered.length}
       />
       <YearFilter
@@ -464,7 +465,25 @@ export function RaceResults({
           setPage(0);
         }}
       />
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div
+        role="group"
+        aria-label={zh ? '级别筛选' : 'Grade filter'}
+        className="mb-3 flex flex-wrap items-center gap-2"
+      >
+        {[null, ...grades].map((item) => (
+          <FilterButton
+            key={item?.name ?? 'all'}
+            active={grade === item}
+            onClick={() => {
+              setGrade(item);
+              setPage(0);
+            }}
+          >
+            {item ? (zh ? item.name : item.en) : t('all')}
+          </FilterButton>
+        ))}
+      </div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"
           aria-label={zh ? '项目筛选' : 'Event filter'}
@@ -516,24 +535,6 @@ export function RaceResults({
           </FilterButton>
         </div>
       </div>
-      <div
-        role="group"
-        aria-label={zh ? '级别筛选' : 'Grade filter'}
-        className="mb-5 flex flex-wrap items-center gap-2"
-      >
-        {[null, ...grades].map((item) => (
-          <FilterButton
-            key={item?.name ?? 'all'}
-            active={grade === item}
-            onClick={() => {
-              setGrade(item);
-              setPage(0);
-            }}
-          >
-            {item ? (zh ? item.name : item.en) : t('all')}
-          </FilterButton>
-        ))}
-      </div>
       {!visible.length ? (
         <p className="py-10 text-center text-sm text-[var(--color-muted)]">
           {zh ? '没有符合筛选条件的赛事' : 'No races match these filters'}
@@ -549,7 +550,7 @@ export function RaceResults({
             className="race-results-scroll overflow-x-auto"
             tabIndex={0}
             role="region"
-            aria-label={zh ? '赛事成绩列表' : 'Race results table'}
+            aria-label={zh ? '参赛成绩列表' : 'Race results table'}
           >
             <table
               aria-labelledby="race-results-heading"
