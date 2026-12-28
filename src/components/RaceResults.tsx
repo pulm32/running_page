@@ -45,6 +45,40 @@ const events = [...new Set(results.map((race) => race.event))].sort(
   (a, b) => eventOrder.indexOf(a) - eventOrder.indexOf(b)
 );
 
+const eventNames = new Map([
+  ['10公里', '10km'],
+  ['半程', 'Half'],
+  ['全程', 'Marathon'],
+]);
+const splitNames = new Map([
+  ['半程', '21.0975km'],
+  ['全程', '42.195km'],
+]);
+const internationalLabels = [
+  '白金标',
+  '金标',
+  '精英标',
+  '银标',
+  '标牌',
+  '铜标',
+];
+const grades = [
+  { name: 'A', en: 'A', levels: ['A', 'A1', 'A2'] },
+  { name: 'B', en: 'B', levels: ['B'] },
+  { name: 'AIMS', en: 'AIMS', levels: ['AIMS'] },
+  { name: '白金标', en: 'Platinum', levels: ['白金标'] },
+  { name: '金标', en: 'Gold', levels: ['金标'] },
+  { name: '精英标', en: 'Elite', levels: ['精英标', '银标'] },
+  { name: '标牌', en: 'Label', levels: ['标牌', '铜标'] },
+  { name: 'WA', en: 'WA', levels: ['WA', ...internationalLabels] },
+];
+function raceLevels(race: Race) {
+  return race.level
+    .split(/[,，、]/)
+    .map((level) => level.trim())
+    .filter(Boolean);
+}
+
 const levelIcons = new Map([
   ['A', 'caa'],
   ['A1', 'caa'],
@@ -144,14 +178,27 @@ function ResultDetails({
       : race.details.filter(([key]) => key !== '跑鞋');
   return (
     <>
-      <p className="race-results-popup-heading">
-        {field === 'net' ? (zh ? '分段计时' : 'Splits') : race.name}
-      </p>
+      {field === 'net' && (
+        <p className="race-results-popup-heading">
+          {zh ? '分段计时' : 'Splits'}
+        </p>
+      )}
       {fields.length ? (
         <dl className="race-results-details">
           {fields.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
+            <div
+              key={label}
+              className={
+                label === '主办单位' || label === '组织／推广／运营／执行'
+                  ? 'race-organization'
+                  : undefined
+              }
+            >
+              <dt>
+                {!zh && field === 'net'
+                  ? (splitNames.get(label) ?? label)
+                  : label}
+              </dt>
               <dd>{value}</dd>
             </div>
           ))}
@@ -180,13 +227,16 @@ export function RaceResults({
   const { locale, t } = useLocale();
   const zh = locale === 'zh';
   const [year, setYear] = useState<number | null>(null);
+  const [grade, setGrade] = useState<(typeof grades)[number] | null>(null);
+  const eventLabel = (value: string) =>
+    zh ? value : (eventNames.get(value) ?? value);
   const [event, setEvent] = useState('');
   const [sort, setSort] = useState<Sort>('latest');
   const [page, setPage] = useState(0);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [viewer, setViewer] = useState<{
     race: Race;
-    field: MediaField;
+    field: MediaField | 'name';
   } | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const mediaLabels = {
@@ -229,7 +279,9 @@ export function RaceResults({
         .filter(
           (race) =>
             (year === null || raceYear(race) === year) &&
-            (!event || race.event === event)
+            (!event || race.event === event) &&
+            (!grade ||
+              raceLevels(race).some((level) => grade.levels.includes(level)))
         )
         .sort((a, b) => {
           if (sort === 'earliest') return a.date.localeCompare(b.date);
@@ -240,7 +292,7 @@ export function RaceResults({
             return b.netSeconds - a.netSeconds || latestFirst;
           return latestFirst;
         }),
-    [year, event, sort]
+    [year, event, grade, sort]
   );
   const pageCount = Math.ceil(filtered.length / PAGE_SIZE);
   const byDate = sort === 'latest' || sort === 'earliest';
@@ -334,7 +386,12 @@ export function RaceResults({
         onBlur={closeSoon}
         onClick={(e) => {
           e.stopPropagation();
-          if (isMediaField(field)) {
+          if (
+            isMediaField(field) ||
+            (field === 'name' &&
+              window.matchMedia('(max-width: 1023px), (pointer: coarse)')
+                .matches)
+          ) {
             cancelDismiss();
             setDetail(null);
             setViewer({ race, field });
@@ -407,7 +464,7 @@ export function RaceResults({
           setPage(0);
         }}
       />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"
           aria-label={zh ? '项目筛选' : 'Event filter'}
@@ -422,7 +479,7 @@ export function RaceResults({
                 setPage(0);
               }}
             >
-              {value || t('all')}
+              {eventLabel(value) || t('all')}
             </FilterButton>
           ))}
         </div>
@@ -459,6 +516,24 @@ export function RaceResults({
           </FilterButton>
         </div>
       </div>
+      <div
+        role="group"
+        aria-label={zh ? '级别筛选' : 'Grade filter'}
+        className="mb-5 flex flex-wrap items-center gap-2"
+      >
+        {[null, ...grades].map((item) => (
+          <FilterButton
+            key={item?.name ?? 'all'}
+            active={grade === item}
+            onClick={() => {
+              setGrade(item);
+              setPage(0);
+            }}
+          >
+            {item ? (zh ? item.name : item.en) : t('all')}
+          </FilterButton>
+        ))}
+      </div>
       {!visible.length ? (
         <p className="py-10 text-center text-sm text-[var(--color-muted)]">
           {zh ? '没有符合筛选条件的赛事' : 'No races match these filters'}
@@ -467,8 +542,8 @@ export function RaceResults({
         <>
           <p className="table-scroll-hint mb-2 text-xs text-[var(--color-muted)]">
             {zh
-              ? '左右滑动查看更多数据，点击记录查看路线'
-              : 'Swipe for more details; select a race to view its route'}
+              ? '左右滑动查看更多数据，点赛事名称看详情，点日期看路线'
+              : 'Swipe for more. Tap a race for details or its date for the route.'}
           </p>
           <div
             className="race-results-scroll overflow-x-auto"
@@ -550,17 +625,15 @@ export function RaceResults({
                           {fieldButton(race, 'name', race.name, activity)}
                           {race.level && (
                             <span className="ml-1 flex items-center text-[var(--color-muted)]">
-                              {race.level
-                                .split(/[,，、]/)
-                                .map((level) =>
-                                  fieldButton(race, 'level', level.trim())
-                                )}
+                              {raceLevels(race).map((level) =>
+                                fieldButton(race, 'level', level)
+                              )}
                             </span>
                           )}
                         </div>
                       </th>
                       <td className="py-3 whitespace-nowrap text-[var(--color-muted)]">
-                        {race.event}
+                        {eventLabel(race.event)}
                       </td>
                       <td className="py-3 whitespace-nowrap text-[var(--color-muted)]">
                         {race.bib || '—'}
@@ -629,7 +702,18 @@ export function RaceResults({
                 <figcaption>{detail.value}</figcaption>
               </figure>
             ) : (
-              <ResultDetails race={detail.race} field={detail.field} zh={zh} />
+              <>
+                {detail.field === 'name' && (
+                  <p className="race-results-popup-heading">
+                    {detail.race.name}
+                  </p>
+                )}
+                <ResultDetails
+                  race={detail.race}
+                  field={detail.field}
+                  zh={zh}
+                />
+              </>
             )}
           </div>,
           document.body
@@ -661,7 +745,20 @@ export function RaceResults({
                 ×
               </button>
             </div>
-            <RaceMedia race={viewer.race} field={viewer.field} zh={zh} />
+            <ResultDetails race={viewer.race} field={viewer.field} zh={zh} />
+            {viewer.field === 'name' && matching.get(viewer.race) && (
+              <button
+                type="button"
+                className="mt-4 w-full rounded-full bg-[var(--color-accent)] px-4 py-2 font-medium text-[var(--color-on-accent)]"
+                onClick={() => {
+                  const activity = matching.get(viewer.race);
+                  dialogRef.current?.close();
+                  if (activity) onSelectActivity(activity);
+                }}
+              >
+                {zh ? '查看路线' : 'View route'}
+              </button>
+            )}
           </div>
         )}
       </dialog>

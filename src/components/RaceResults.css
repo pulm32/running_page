@@ -50,6 +50,10 @@
   padding: 1px;
 }
 
+.race-level-icon[data-icon='china-marathon'] {
+  background: white;
+  border-radius: 50%;
+}
 .race-level-preview {
   display: grid;
   justify-items: center;
@@ -105,6 +109,18 @@
   text-align: right;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+
+.race-results-details .race-organization {
+  grid-template-columns: 1fr;
+  gap: 0.125rem;
+  margin-top: 0.375rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.5rem;
+}
+
+.race-organization dd {
+  text-align: left;
 }
 
 .race-media-actions {
