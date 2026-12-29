@@ -1,26 +1,46 @@
 import {
   createContext,
   use,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { DEFAULT_THEME } from './config';
 
 export type ThemeMode = 'light' | 'dark';
 
-const STORAGE_KEY = 'theme';
+// The old "theme" key also recorded automatic defaults, not just user choices.
+const STORAGE_KEY = 'themePreference';
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
-function resolveTheme(fallback: ThemeMode | 'system' = 'dark'): ThemeMode {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored === 'light' || stored === 'dark') return stored;
-  if (fallback === 'system') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
+function getSystemTheme(): ThemeMode {
+  return systemDark.matches ? 'dark' : 'light';
+}
+
+function subscribeToSystemTheme(notify: () => void) {
+  systemDark.addEventListener('change', notify);
+  return () => systemDark.removeEventListener('change', notify);
+}
+
+function readPreference(): ThemeMode | 'system' {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {
+    // Storage may be disabled.
   }
-  return fallback === 'light' ? 'light' : 'dark';
+  return DEFAULT_THEME;
+}
+
+function savePreference(preference: ThemeMode | 'system') {
+  try {
+    if (preference === DEFAULT_THEME) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, preference);
+  } catch {
+    // The selection still applies for the current page.
+  }
 }
 
 function applyTheme(theme: ThemeMode) {
@@ -29,7 +49,6 @@ function applyTheme(theme: ThemeMode) {
   root.classList.add(theme);
   root.setAttribute('data-theme', theme);
   root.style.colorScheme = theme;
-  localStorage.setItem(STORAGE_KEY, theme);
 }
 
 type ThemeContextValue = {
@@ -42,23 +61,33 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemeMode>(() =>
-    resolveTheme(DEFAULT_THEME)
+  const [preference, setPreference] = useState(readPreference);
+  const systemTheme = useSyncExternalStore(
+    subscribeToSystemTheme,
+    getSystemTheme
   );
+  const theme = preference === 'system' ? systemTheme : preference;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
-  const value = useMemo<ThemeContextValue>(
-    () => ({
+  const value = useMemo<ThemeContextValue>(() => {
+    function setTheme(next: ThemeMode) {
+      const choice =
+        DEFAULT_THEME === 'system' && next === getSystemTheme()
+          ? 'system'
+          : next;
+      setPreference(choice);
+      savePreference(choice);
+    }
+    return {
       theme,
       setTheme,
       dark: theme === 'dark',
-      toggle: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
-    }),
-    [theme]
-  );
+      toggle: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+    };
+  }, [theme]);
 
   return <ThemeContext value={value}>{children}</ThemeContext>;
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Activity } from '../types';
 import { useLocale } from '../hooks/useLocale';
+import { useTheme } from '../hooks/useTheme';
 import {
   FilterButton,
   LogHeader,
@@ -124,6 +125,46 @@ function LevelIcon({ level, icon }: { level: string; icon: string }) {
       src={`${import.meta.env.BASE_URL}race-results/levels/${icon}.webp`}
       alt={level}
     />
+  );
+}
+
+function PersonalBestBadge({ zh }: { zh: boolean }) {
+  const { dark } = useTheme();
+  return (
+    <svg
+      className="race-pb"
+      viewBox="0 0 43 20"
+      width="43"
+      height="20"
+      role="img"
+      aria-label={zh ? '个人最好成绩' : 'Personal best'}
+    >
+      <rect
+        x=".5"
+        y="1"
+        width="42"
+        height="18"
+        rx="5"
+        fill={dark ? '#c6fa35' : '#063e62'}
+      />
+      <path
+        fill={dark ? '#10547d' : '#ffcc3d'}
+        d="M5.5 1H20l-6.2 18H5.5a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"
+      />
+      <path
+        fill={dark ? '#c7fc35' : '#072e47'}
+        transform="translate(4.3,3) scale(0.875)"
+        d="M6.4 0H12L6.7 6.4H12L1.4 16l3.22-7.3H0Z"
+      />
+      <g
+        transform="translate(20.8,4.95) scale(1.01) skewX(-6)"
+        fill={dark ? '#092e44' : '#fff'}
+        fillRule="evenodd"
+      >
+        <path d="M0 10V0H4.7C7.28 0 8.55 1.31 8.55 3.47S7.06 7.08 4.59 7.08H2.84V10ZM2.84 4.82H4.37Q5.74 4.82 5.74 3.54T4.37 2.26H2.84Z" />
+        <path d="M9.7 0H14.97Q18.12 0 18.12 2.61Q18.12 4.18 16.63 4.81Q18.56 5.32 18.56 7.18Q18.56 10 15 10H9.7ZM12.46 2.14V3.96H14.36Q15.38 3.96 15.38 3.02Q15.38 2.14 14.32 2.14ZM12.46 5.9V7.86H14.63Q15.73 7.86 15.73 6.86Q15.73 5.9 14.58 5.9Z" />
+      </g>
+    </svg>
   );
 }
 
@@ -398,21 +439,7 @@ export function RaceResults({
           value
         )}
         {field === 'net' && race.netSeconds === bestByEvent.get(race.event) && (
-          <span className="race-pb">
-            <svg
-              aria-hidden="true"
-              width="11"
-              height="13"
-              viewBox="0 0 12 14"
-              fill="currentColor"
-            >
-              <path d="M6 0h5L7 5.5h4.5L2 14l2.7-6H.5z" />
-            </svg>
-            <span aria-hidden="true">PB</span>
-            <span className="sr-only">
-              {zh ? '个人最好成绩' : 'Personal best'}
-            </span>
-          </span>
+          <PersonalBestBadge zh={zh} />
         )}
       </button>
     );
