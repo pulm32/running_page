@@ -25,7 +25,7 @@ class RaceResultsTest(unittest.TestCase):
             "level": "A1",
             "event": "10km",
             "bib": "005",
-            "net": "00:45:10 PB",
+            "net": "00:45:10",
             "netSeconds": 2710,
             "gun": "00:45:25",
             "rank": "123",
@@ -33,6 +33,14 @@ class RaceResultsTest(unittest.TestCase):
             "images": {"photo": "race.webp"},
             "splits": [["5km", "00:22:00"], ["10km", "00:45:10"]],
         }
+
+    def test_legacy_pb_suffix_is_removed(self):
+        migrate(self.db, [dict(self.race, net="00:45:10 PB")])
+        self.assertEqual(read_results(self.db), [dict(self.race, run_id=2)])
+        self.assertEqual(
+            self.db.execute("SELECT net_time FROM race_results").fetchone(),
+            ("00:45:10",),
+        )
 
     def test_link_survives_rename_and_export(self):
         migrate(self.db, [self.race])

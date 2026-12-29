@@ -154,7 +154,8 @@ R.I.P. 希望大家都能健康顺利的跑过终点，逝者安息。
 参赛成绩保存在 `run_page/data.db`。每条 `race_results` 通过 `run_id` 关联一条
 `activities` 跑步记录。分段保存在 `race_splits`，按同一 `run_id` 和从 1 开始的
 `split_index` 排序。净计时 `net_time` 和分段时间 `split_time` 使用 `HH:MM:SS`，
-个人最好成绩用 `is_pb = 1` 标记。证书、奖牌和定妆照保存在 `public/race-results/`，
+只保存时间。网页按项目自动标记净计时最快的成绩（PB），并列最快时全部标记，筛选和翻页不影响判断。
+证书、奖牌和定妆照保存在 `public/race-results/`，
 数据库只保存文件名。
 
 修改成绩时请先备份数据库，并在 SQLite 连接上执行 `PRAGMA foreign_keys = ON;`。

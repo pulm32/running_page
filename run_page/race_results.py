@@ -25,7 +25,6 @@ RACE_SCHEMA = (
         event TEXT NOT NULL,
         bib TEXT NOT NULL DEFAULT '',
         net_time TEXT NOT NULL CHECK (net_time GLOB '[0-9][0-9]:[0-5][0-9]:[0-5][0-9]'),
-        is_pb INTEGER NOT NULL DEFAULT 0 CHECK (is_pb IN (0, 1)),
         gun_time TEXT NOT NULL DEFAULT '',
         rank TEXT NOT NULL DEFAULT '',
         details_json TEXT NOT NULL DEFAULT '[]',
@@ -98,7 +97,7 @@ def read_results(db):
                 "level": row["level"],
                 "event": row["event"],
                 "bib": row["bib"],
-                "net": row["net_time"] + (" PB" if row["is_pb"] else ""),
+                "net": row["net_time"],
                 "netSeconds": hours * 3600 + minutes * 60 + seconds,
                 "gun": row["gun_time"],
                 "rank": row["rank"],
@@ -122,12 +121,13 @@ def migrate(db, races):
         expected = []
         for race in races:
             run_id = resolve_run_id(db, race)
-            net = race["net"]
+            # Older exports appended a manual PB marker to the time.
+            net = race["net"].removesuffix(" PB")
             db.execute(
                 """INSERT INTO race_results
-                   (run_id, race_date, name, level, event, bib, net_time, is_pb,
+                   (run_id, race_date, name, level, event, bib, net_time,
                     gun_time, rank, details_json, photo, certificate, medal)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     run_id,
                     race["date"],
@@ -135,8 +135,7 @@ def migrate(db, races):
                     race["level"],
                     race["event"],
                     race["bib"],
-                    net.split()[0],
-                    net.endswith(" PB"),
+                    net,
                     race["gun"],
                     race["rank"],
                     json.dumps(race["details"], ensure_ascii=False),
@@ -151,7 +150,7 @@ def migrate(db, races):
                     for index, (label, time) in enumerate(race["splits"], 1)
                 ],
             )
-            expected.append(dict(race, run_id=run_id))
+            expected.append(dict(race, run_id=run_id, net=net))
         expected.sort(key=lambda race: (race["date"], race["run_id"]))
         if read_results(db) != expected:
             raise ValueError("Race data changed during import")

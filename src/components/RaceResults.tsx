@@ -41,6 +41,15 @@ interface RaceResultsProps {
 const raceYear = (race: Race) => Number(race.date.slice(0, 4));
 const years = [...new Set(results.map(raceYear))].sort((a, b) => b - a);
 const eventOrder = ['10公里', '半程', '全程'];
+// Personal bests use the full history, independent of filters and pagination.
+const bestByEvent = new Map<string, number>();
+for (const { event, netSeconds } of results) {
+  bestByEvent.set(
+    event,
+    Math.min(bestByEvent.get(event) ?? Infinity, netSeconds)
+  );
+}
+
 const events = [...new Set(results.map((race) => race.event))].sort(
   (a, b) => eventOrder.indexOf(a) - eventOrder.indexOf(b)
 );
@@ -387,6 +396,23 @@ export function RaceResults({
           <LevelIcon level={value} icon={icon} />
         ) : (
           value
+        )}
+        {field === 'net' && race.netSeconds === bestByEvent.get(race.event) && (
+          <span className="race-pb">
+            <svg
+              aria-hidden="true"
+              width="11"
+              height="13"
+              viewBox="0 0 12 14"
+              fill="currentColor"
+            >
+              <path d="M6 0h5L7 5.5h4.5L2 14l2.7-6H.5z" />
+            </svg>
+            <span aria-hidden="true">PB</span>
+            <span className="sr-only">
+              {zh ? '个人最好成绩' : 'Personal best'}
+            </span>
+          </span>
         )}
       </button>
     );
