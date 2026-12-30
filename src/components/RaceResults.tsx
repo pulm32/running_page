@@ -8,13 +8,13 @@ import {
   LogHeader,
   LogPagination,
   useLogPagination,
-  YearFilter,
 } from './LogControls';
 import results from '../static/race-results.json';
 import './RaceResults.css';
 
 type Race = (typeof results)[number];
 type Sort = 'latest' | 'earliest' | 'fastest' | 'slowest';
+type RaceFilter = 'year' | 'province' | 'grade' | 'event';
 
 const mediaFields = ['certificate', 'medal', 'photo'] as const;
 type MediaField = (typeof mediaFields)[number];
@@ -40,7 +40,39 @@ interface RaceResultsProps {
 }
 
 const raceYear = (race: Race) => Number(race.date.slice(0, 4));
-const years = [...new Set(results.map(raceYear))].sort((a, b) => b - a);
+const years = [...new Set(results.map(raceYear))]
+  .sort((a, b) => b - a)
+  .map(String);
+const raceProvince = (race: Race) =>
+  race.details.find(([key]) => key === '省份')?.[1]?.trim() ?? '';
+const provinceNames = new Map([
+  ['江苏', 'Jiangsu'],
+  ['浙江', 'Zhejiang'],
+  ['上海', 'Shanghai'],
+  ['广西', 'Guangxi'],
+  ['安徽', 'Anhui'],
+  ['湖北', 'Hubei'],
+  ['河北', 'Hebei'],
+  ['吉林', 'Jilin'],
+  ['江西', 'Jiangxi'],
+  ['黑龙江', 'Heilongjiang'],
+  ['湖南', 'Hunan'],
+  ['重庆', 'Chongqing'],
+  ['辽宁', 'Liaoning'],
+  ['陕西', 'Shaanxi'],
+  ['广东', 'Guangdong'],
+]);
+const provinceCounts = new Map<string, number>();
+for (const race of results) {
+  const province = raceProvince(race);
+  if (province)
+    provinceCounts.set(province, (provinceCounts.get(province) ?? 0) + 1);
+}
+const provinces = [...provinceCounts]
+  .sort(
+    ([a, countA], [b, countB]) => countB - countA || a.localeCompare(b, 'zh-CN')
+  )
+  .map(([province]) => province);
 const eventOrder = ['10公里', '半程', '全程'];
 // Personal bests use the full history, independent of filters and pagination.
 const bestByEvent = new Map<string, number>();
@@ -269,11 +301,14 @@ export function RaceResults({
 }: RaceResultsProps) {
   const { locale, t } = useLocale();
   const zh = locale === 'zh';
-  const [year, setYear] = useState<number | null>(null);
-  const [grade, setGrade] = useState<(typeof grades)[number] | null>(null);
+  const [filters, setFilters] = useState<Record<RaceFilter, string[]>>({
+    year: [],
+    province: [],
+    grade: [],
+    event: [],
+  });
   const eventLabel = (value: string) =>
     zh ? value : (eventNames.get(value) ?? value);
-  const [event, setEvent] = useState('');
   const [sort, setSort] = useState<Sort>('latest');
   const { page, setPage, pageSize, changePageSize } = useLogPagination('races');
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -293,27 +328,31 @@ export function RaceResults({
     () => new Map(activities.map((activity) => [activity.run_id, activity])),
     [activities]
   );
-  const filtered = useMemo(
-    () =>
-      results
-        .filter(
-          (race) =>
-            (year === null || raceYear(race) === year) &&
-            (!event || race.event === event) &&
-            (!grade ||
-              raceLevels(race).some((level) => grade.levels.includes(level)))
-        )
-        .sort((a, b) => {
-          if (sort === 'earliest') return a.date.localeCompare(b.date);
-          const latestFirst = b.date.localeCompare(a.date);
-          if (sort === 'fastest')
-            return a.netSeconds - b.netSeconds || latestFirst;
-          if (sort === 'slowest')
-            return b.netSeconds - a.netSeconds || latestFirst;
-          return latestFirst;
-        }),
-    [year, event, grade, sort]
-  );
+  const filtered = useMemo(() => {
+    const { year, province, grade, event } = filters;
+    const levels = new Set(
+      grades
+        .filter((item) => grade.includes(item.name))
+        .flatMap((item) => item.levels)
+    );
+    return results
+      .filter(
+        (race) =>
+          (!year.length || year.includes(String(raceYear(race)))) &&
+          (!province.length || province.includes(raceProvince(race))) &&
+          (!event.length || event.includes(race.event)) &&
+          (!grade.length || raceLevels(race).some((level) => levels.has(level)))
+      )
+      .sort((a, b) => {
+        if (sort === 'earliest') return a.date.localeCompare(b.date);
+        const latestFirst = b.date.localeCompare(a.date);
+        if (sort === 'fastest')
+          return a.netSeconds - b.netSeconds || latestFirst;
+        if (sort === 'slowest')
+          return b.netSeconds - a.netSeconds || latestFirst;
+        return latestFirst;
+      });
+  }, [filters, sort]);
   const pageCount = Math.ceil(filtered.length / pageSize);
   const byDate = sort === 'latest' || sort === 'earliest';
   const nextDateSort = sort === 'latest' ? 'earliest' : 'latest';
@@ -325,6 +364,48 @@ export function RaceResults({
     slowest: zh ? '按净计时从慢到快排序' : 'Sort slowest first',
   };
   const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
+
+  function filterRow(
+    field: RaceFilter,
+    label: string,
+    options: string[],
+    format: (value: string) => string = (value) => value
+  ) {
+    const selected = filters[field];
+    function change(values: string[]) {
+      setFilters({ ...filters, [field]: values });
+      setPage(0);
+    }
+    return (
+      <div
+        role="group"
+        aria-label={label}
+        className={`flex flex-wrap items-center gap-2 ${field === 'event' ? '' : 'mb-3'} ${field === 'province' ? 'gap-x-1.5' : ''}`}
+      >
+        <FilterButton active={!selected.length} onClick={() => change([])}>
+          {t('all')}
+        </FilterButton>
+        {options.map((value) => {
+          const active = selected.includes(value);
+          return (
+            <FilterButton
+              key={value}
+              active={active}
+              onClick={() =>
+                change(
+                  active
+                    ? selected.filter((v) => v !== value)
+                    : [...selected, value]
+                )
+              }
+            >
+              {format(value)}
+            </FilterButton>
+          );
+        })}
+      </div>
+    );
+  }
 
   function cancelDismiss() {
     if (dismissTimerRef.current !== null) clearTimeout(dismissTimerRef.current);
@@ -479,52 +560,27 @@ export function RaceResults({
         onPageSizeChange={changePageSize}
         total={filtered.length}
       />
-      <YearFilter
-        label={zh ? '赛事年份' : 'Race year'}
-        years={years}
-        year={year}
-        onChange={(value) => {
-          setYear(value);
-          setPage(0);
-        }}
-      />
-      <div
-        role="group"
-        aria-label={zh ? '级别筛选' : 'Grade filter'}
-        className="mb-3 flex flex-wrap items-center gap-2"
-      >
-        {[null, ...grades].map((item) => (
-          <FilterButton
-            key={item?.name ?? 'all'}
-            active={grade === item}
-            onClick={() => {
-              setGrade(item);
-              setPage(0);
-            }}
-          >
-            {item ? (zh ? item.name : item.en) : t('all')}
-          </FilterButton>
-        ))}
-      </div>
+      {filterRow('year', zh ? '赛事年份' : 'Race year', years)}
+      {filterRow(
+        'province',
+        zh ? '省份筛选' : 'Province filter',
+        provinces,
+        (value) => (zh ? value : (provinceNames.get(value) ?? value))
+      )}
+      {filterRow(
+        'grade',
+        zh ? '级别筛选' : 'Grade filter',
+        grades.map((item) => item.name),
+        (value) =>
+          zh ? value : (grades.find((item) => item.name === value)?.en ?? value)
+      )}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label={zh ? '项目筛选' : 'Event filter'}
-          className="flex flex-wrap items-center gap-2"
-        >
-          {['', ...events].map((value) => (
-            <FilterButton
-              key={value}
-              active={event === value}
-              onClick={() => {
-                setEvent(value);
-                setPage(0);
-              }}
-            >
-              {eventLabel(value) || t('all')}
-            </FilterButton>
-          ))}
-        </div>
+        {filterRow(
+          'event',
+          zh ? '项目筛选' : 'Event filter',
+          events,
+          eventLabel
+        )}
         <div
           role="group"
           aria-label={zh ? '排序' : 'Sort'}
